@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>교대근무 달력</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="근무달력">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#15151c">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15151c);--ink:light-dark(#17171f,#f3f2f7);--soft:light-dark(#62616e,#aaa8b8);--rest:light-dark(#f1f0f3,#262630);--restink:light-dark(#b8321a,#ff9b85);--line:light-dark(#dcdbe2,#3a3a47);--act:light-dark(#2f3e9e,#a9b5ff);--actink:light-dark(#fff,#12163a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:12px;background:var(--rest);padding:8px 14px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.main{background:var(--act);color:var(--actink);font-weight:700}
+h2{font-size:20px;line-height:1.3;margin:0}p{margin:0}.soft{color:var(--soft);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#tip{padding:14px 16px;background:#ffcf33;color:#1d1a05;font-size:15px}
+</style></head><body>
+<style>
+#app{max-width:1080px;margin:auto;padding:12px 12px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+header{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+h1{font-size:32px;line-height:1.05;margin:0;flex:1;letter-spacing:-.02em}
+h1 small{display:block;font-size:14px;line-height:1.4;font-weight:500;color:var(--soft);letter-spacing:0}
+.nav{width:44px;padding:0;font-size:22px;line-height:1}
+.week,#grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week{font-size:13px;color:var(--soft);text-align:center;padding:4px 0}
+.week span:first-child{color:var(--restink)}
+#grid{touch-action:pan-y}
+#grid button{position:relative;padding:5px 2px;height:clamp(56px,14.5vw,92px);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;line-height:1.15}
+#grid .d{font-size:13px}#grid .s{font-size:19px;font-weight:800;max-width:100%;overflow:hidden;white-space:nowrap}
+#grid .s.long{font-size:13px}
+#grid .none{background:none;box-shadow:inset 0 0 0 1px var(--line)}
+#grid .today .d:not(em){background:var(--ink);color:var(--bg);border-radius:9px;padding:0 7px;font-weight:700}
+#grid .sel{outline:3px solid var(--ink);outline-offset:0}
+#grid i{position:absolute;right:5px;bottom:5px;width:6px;height:6px;border-radius:50%;background:currentColor}
+#grid em{font-style:normal;font-weight:700;margin-left:3px;padding:0 3px;border-radius:5px;background:var(--ink);color:var(--bg)}
+#editbtn{width:100%;margin-top:12px;font-weight:700}
+.chg{display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px}
+.tog[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#sum{margin-top:12px;gap:6px 16px;min-height:26px}#sum b{font-size:18px}
+.dot{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+@media(min-width:860px){#app{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:36px;padding:28px}}
+</style>
+<p id="tip" hidden><b>먼저 홈 화면에 추가하세요.</b> Safari의 공유 버튼에서 '홈 화면에 추가'를 누른 뒤, 새로 생긴 아이콘으로 열어 근무를 입력하세요. 여기서 입력한 내용은 앱으로 옮겨지지 않습니다.</p>
+<div id="app">
+<section aria-label="달력">
+<header><h1><small id="yr"></small><span id="mo"></span></h1>
+<button id="now">오늘</button><button class="nav" id="prev" aria-label="이전 달">‹</button><button class="nav" id="next" aria-label="다음 달">›</button></header>
+<div class="week"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+<div id="grid"></div>
+<div id="sum" class="row"></div>
+<button id="editbtn"></button>
+</section>
+<style>
+#panel{display:grid;gap:22px;align-content:start}
+.box{display:grid;gap:12px}
+label{font-weight:700;font-size:15px}
+input,textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:9px 12px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
+textarea{min-height:76px;resize:vertical;display:block}
+.type{font-weight:800;min-width:60px;font-size:17px}
+.type[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+#seq{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:6px}
+#seq button{padding:5px 2px;height:58px;line-height:1.2;font-weight:800;font-size:17px;overflow:hidden}
+#seq small{display:block;font-size:13px;font-weight:500}
+.rule{display:flex;align-items:center;gap:10px;width:100%;text-align:left;justify-content:space-between}
+.rule b{display:block;overflow-wrap:anywhere}
+.kind{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px}.kind button:first-child{padding:0}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;font-size:15px}
+summary::after{content:"열기";margin-left:auto;color:var(--soft);font-weight:500}[open]>summary::after{content:"닫기"}
+</style>
+<section id="panel" aria-label="근무 설정"></section>
+<p id="stat" class="soft" role="status"></p>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),
+esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),
+pad=n=>String(n).padStart(2,'0'),
+iso=(y,m,d)=>{const t=new Date(Date.UTC(y,m,d));return t.getUTCFullYear()+'-'+pad(t.getUTCMonth()+1)+'-'+pad(t.getUTCDate())},
+num=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)/864e5},
+fromNum=n=>new Date(n*864e5).toISOString().slice(0,10), // 날짜 전용 UTC 값이라 시간대 영향 없음
+md=s=>+s.slice(5,7)+'/'+ +s.slice(8),
+ko=s=>+s.slice(0,4)+'년 '+ +s.slice(5,7)+'월 '+ +s.slice(8)+'일',
+wd=s=>'일월화수목금토'[(num(s)+4)%7],
+okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&+s.slice(0,4)>1970,
+today=()=>{const t=new Date();return iso(t.getFullYear(),t.getMonth(),t.getDate())};
+const COLORS=[['#ffcf33','#1d1a05'],['#3a48b0','#fff'],['var(--rest)','var(--restink)'],['#0d7779','#fff'],['#ff8a6b','#2a0d04'],['#9ad7ff','#06283d'],['#8a3b8f','#fff']];
+const BASE={d:{name:'주',color:0,order:0},n:{name:'야',color:1,order:1},o:{name:'휴',color:2,order:2}};
+const PRESETS=['ddnnoo','dnoo','dddnnnooo','dddddoo'];
+
+// 저장: 이 폰의 localStorage에만 보관 (r_시작일=규칙, d_날짜=하루 변경·메모, t_아이디=근무 종류)
+let docs={};
+try{docs=JSON.parse(localStorage.getItem('shiftcal')||'{}').docs||{}}catch{}
+function save(id,v){if(v)docs[id]=v;else delete docs[id];
+  try{localStorage.setItem('shiftcal',JSON.stringify({docs}));$('stat').textContent='이 폰에 저장했습니다.'}
+  catch{$('stat').textContent='저장하지 못했습니다. Safari의 개인정보 보호 모드를 끄고 다시 열어 주세요.'}}
+
+const types=()=>{const t={...BASE};for(const k in docs)if(k.startsWith('t_'))t[k.slice(2)]=docs[k];return Object.entries(t).map(([id,v])=>({id,...v})).sort((a,b)=>a.order-b.order)};
+const T=id=>types().find(t=>t.id===id)||{id,name:'?',color:2};
+const sty=t=>{const c=COLORS[t.color]||COLORS[2];return`style="background:${c[0]};color:${c[1]}"`};
+const rules=()=>Object.keys(docs).filter(k=>k.startsWith('r_')).map(k=>({start:k.slice(2),seq:docs[k].seq})).sort((a,b)=>a.start<b.start?-1:1);
+
+let S={view:today().slice(0,7),sel:today(),draft:null,edit:null}; // edit: 월 수정 모드 {brush, sub}
+function newDraft(start,seq=[]){return{start,seq,orig:null,touched:false}}
+function active(){let r=rules();const d=S.draft;if(d){r=r.filter(x=>x.start!==d.orig&&x.start!==d.start);if(d.seq.length)r.push({start:d.start,seq:d.seq});r.sort((a,b)=>a.start<b.start?-1:1)}return r}
+// 핵심: 날짜 이전에 시작한 가장 최근 규칙에서, 지난 일수 % 주기 길이
+function shift(s,rs){let r=null;for(const x of rs)if(x.start<=s)r=x;return r?r.seq[(num(s)-num(r.start))%r.seq.length]:null}
+
+function cal(){
+  const[y,m]=S.view.split('-').map(Number),n=new Date(Date.UTC(y,m,0)).getUTCDate(),first=new Date(Date.UTC(y,m-1,1)).getUTCDay(),rs=active(),ts=Object.fromEntries(types().map(t=>[t.id,t])),cnt={},t0=today();let subs=0;
+  $('yr').textContent=y+'년';$('mo').textContent=m+'월';
+  let h='';
+  for(let d=1;d<=n;d++){
+    const s=iso(y,m-1,d),x=docs['d_'+s]||{},id=x.ov||shift(s,rs),t=id&&(ts[id]||T(id));
+    if(t)cnt[id]=(cnt[id]||0)+1;if(x.sub)subs++;
+    h+=`<button data-s="${s}" class="${t?'':'none'}${s===t0?' today':''}${!S.edit&&s===(S.draft?S.draft.start:S.sel)?' sel':''}" ${t?sty(t):''} ${d===1?`style="grid-column:${first+1}${t?`;background:${COLORS[t.color][0]};color:${COLORS[t.color][1]}`:''}"`:''} aria-label="${m}월 ${d}일 ${t?esc(t.name):'근무 없음'}${x.sub?', 대타':x.ov?', 변경됨':''}${x.memo?', 메모 있음':''}"><span><span class="d">${d}</span>${x.ov?`<em class="d">${x.sub?'대':'변'}</em>`:''}</span><span class="s${t&&t.name.length>2?' long':''}">${t?esc(t.name):'&nbsp;'}</span>${x.memo?'<i></i>':''}</button>`;
+  }
+  // 1일은 style 속성이 두 번 붙으므로 뒤쪽(열 위치 포함)만 남긴다
+  $('grid').innerHTML=h.replace(/style="[^"]*" (style="grid-column)/,'$1');
+  $('sum').innerHTML=types().filter(t=>cnt[t.id]).map(t=>`<span><span class="dot" ${sty(t)}></span>${esc(t.name)} <b>${cnt[t.id]}</b>일</span>`).join('')+(subs?`<span>대타 <b>${subs}</b>일</span>`:'');
+  $('editbtn').hidden=!!S.draft;$('editbtn').textContent=S.edit?'수정 마치기':m+'월 근무 수정';$('editbtn').className=S.edit?'main':'';
+}
+const typeBtns=(act,on)=>types().map(t=>`<button class="type" data-act="${act}" data-id="${esc(t.id)}" ${sty(t)} ${act==='ov'?`aria-pressed="${t.id===on}"`:act==='brush'?`aria-pressed="${t.id===on}"`:''}>${esc(t.name)}</button>`).join('');
+
+const tog=(on,a)=>`<button class="tog" data-act="${a}" aria-pressed="${!!on}">대타</button>`;
+const changes=()=>Object.keys(docs).filter(k=>k.startsWith('d_'+S.view)&&docs[k].ov).map(k=>k.slice(2)).sort();
+function monthEdit(){
+  const e=S.edit,m=+S.view.slice(5),rs=rules(),c=changes(),nm=i=>i?T(i).name:'없음';
+  $('panel').innerHTML=`<div class="box"><h2>${m}월 근무 수정</h2>
+  <p class="soft">바꿀 근무를 고른 뒤 달력에서 날짜를 누르세요. 여러 날을 이어서 누를 수 있고, 한 번 더 누르면 원래 근무로 돌아갑니다.</p>
+  <div class="row">${typeBtns('brush',e.brush)}</div>
+  <div class="row">${tog(e.sub,'bsub')}<span class="soft" style="flex:1">켜고 누르면 대타로 표시됩니다.</span></div></div>
+  <div class="box"><h2>${m}월에 바뀐 날 ${c.length}일</h2>${c.map(s=>{const x=docs['d_'+s];return`<div class="chg"><span><b>${md(s)} (${wd(s)})</b> ${esc(nm(shift(s,rs)))} → ${esc(nm(x.ov))}${x.sub?' · 대타':''}${x.memo?`<br><span class="soft">${esc(x.memo)}</span>`:''}</span><button data-act="undo" data-id="${s}" aria-label="${md(s)} 되돌리기">되돌리기</button></div>`}).join('')||'<p class="soft">아직 바꾼 날이 없습니다.</p>'}
+  ${c.length>1?'<button data-act="undoall">이 달 모두 되돌리기</button>':''}</div>`;
+}
+function panel(){
+  if(S.draft)return editor();if(S.edit)return monthEdit();
+  const s=S.sel,x=docs['d_'+s]||{},rs=rules(),base=shift(s,rs),cur=x.ov||base;
+  $('panel').innerHTML=`<div class="box"><h2>${ko(s)} (${wd(s)})</h2>
+  <p class="soft">${x.ov?'이날만 따로 바꾼 근무입니다.'+(base?` 원래는 ${esc(T(base).name)}입니다.`:''):'근무를 누르면 이날만 바뀌고 반복은 그대로 유지됩니다.'}</p>
+  <div class="row">${typeBtns('ov',cur)}</div>
+  ${x.ov?`<div class="row">${tog(x.sub,'dsub')}<button data-act="unov">원래대로</button></div>`:''}
+  <label for="memo">메모</label><textarea id="memo" placeholder="예: 대근, 병원 예약">${esc(x.memo||'')}</textarea></div>
+  <div class="box"><h2>반복 근무</h2>${rs.map(r=>`<button class="rule" data-act="edit" data-id="${r.start}"><span><b>${esc(r.seq.map(i=>T(i).name).join(' '))}</b><span class="soft">${ko(r.start)}부터 ${r.seq.length}일마다 반복</span></span><span>수정</span></button>`).join('')||'<p class="soft">아직 등록한 반복 근무가 없습니다.</p>'}
+  <button class="main" data-act="new">${md(s)}부터 새 반복 만들기</button></div>`;
+}
+function editor(){
+  const d=S.draft;
+  $('panel').innerHTML=`<div class="box"><h2>반복 근무 ${d.orig?'수정':'만들기'}</h2>
+  <label for="start">시작일</label><input type="date" id="start" value="${d.start}" min="1971-01-01">
+  <p class="soft">위 달력에서 날짜를 눌러도 시작일이 바뀝니다.</p></div>
+  <div class="box"><label>시작일부터 근무를 순서대로 누르세요</label><div class="row">${typeBtns('add')}</div>
+  <div id="seq"></div><p class="soft" id="hint"></p>
+  <div class="row"><button data-act="back">하나 지우기</button><button data-act="clear">모두 지우기</button></div></div>
+  <div class="box"><label>자주 쓰는 순서</label><div class="row">${PRESETS.map(p=>`<button data-act="preset" data-id="${p}">${esc([...p].map(i=>T(i).name).join(''))}</button>`).join('')}</div></div>
+  <div class="row"><button class="main" data-act="save" id="savebtn" style="flex:1">저장</button>${rules().length?'<button data-act="cancel">취소</button>':''}${d.orig?'<button data-act="del">삭제</button>':''}</div>
+  <details id="kinds"><summary>근무 종류 바꾸기</summary><div class="box" id="kindlist"></div></details>`;
+  seq();kinds();
+}
+function seq(){
+  const d=S.draft,n=num(d.start);
+  $('seq').innerHTML=d.seq.map((id,i)=>{const t=T(id),s=md(fromNum(n+i));return`<button data-act="rm" data-id="${i}" ${sty(t)} aria-label="${s} ${esc(t.name)} 지우기"><small>${s}</small>${esc(t.name)}</button>`}).join('');
+  $('hint').textContent=d.seq.length?`${md(fromNum(n+d.seq.length))}부터 다시 ${T(d.seq[0]).name}(으)로 돌아가 ${d.seq.length}일마다 계속 반복됩니다. 잘못 넣은 칸은 누르면 지워집니다.`:`한 주기만 입력하면 그 뒤는 자동으로 채워집니다.`;
+  if(d.start!==d.orig&&docs['r_'+d.start])$('hint').textContent+=' 같은 날 시작하는 기존 반복은 이 내용으로 바뀝니다.';
+  $('savebtn').disabled=!d.seq.length;$('savebtn').style.opacity=d.seq.length?1:.45;
+}
+function kinds(){
+  $('kindlist').innerHTML=types().map(t=>`<div class="kind"><button data-act="color" data-id="${esc(t.id)}" ${sty(t)} aria-label="${esc(t.name)} 색 바꾸기">색</button><input id="k_${esc(t.id)}" data-kind="${esc(t.id)}" value="${esc(t.name)}" maxlength="4" aria-label="근무 이름">${BASE[t.id]?'<span></span>':`<button data-act="rmkind" data-id="${esc(t.id)}">삭제</button>`}</div>`).join('')+'<button data-act="addkind">근무 종류 추가</button><p class="soft" id="kmsg"></p>';
+}
+const redraw=()=>{cal();panel()};
+const setDay=(s,p)=>{const v={...(docs['d_'+s]||{}),...p};for(const k in v)if(!v[k])delete v[k];save('d_'+s,Object.keys(v).length?v:null)};
+const setKind=(id,p)=>{const{id:_,...t}=T(id);save('t_'+id,{...t,...p})};
+function rekind(){const o=$('kinds')?.open;panel();if($('kinds'))$('kinds').open=o;cal()}
+
+const act={
+  ov:id=>{setDay(S.sel,id===shift(S.sel,rules())?{ov:null,sub:null}:{ov:id});redraw()},
+  unov:()=>{setDay(S.sel,{ov:null,sub:null});redraw()},
+  dsub:()=>{setDay(S.sel,{sub:!docs['d_'+S.sel].sub});redraw()},
+  brush:id=>{S.edit.brush=id;panel()},
+  bsub:()=>{S.edit.sub=!S.edit.sub;panel()},
+  undo:s=>{setDay(s,{ov:null,sub:null});redraw()},
+  undoall:(_,b)=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 모두 되돌리기';return}changes().forEach(s=>setDay(s,{ov:null,sub:null}));redraw()},
+  new:()=>{S.draft=newDraft(S.sel);S.draft.touched=true;redraw()},
+  edit:id=>{S.draft={start:id,seq:[...docs['r_'+id].seq],orig:id,touched:true};S.view=id.slice(0,7);redraw()},
+  add:id=>{if(S.draft.seq.length<60)S.draft.seq.push(id);step()},
+  rm:i=>{S.draft.seq.splice(+i,1);step()},
+  back:()=>{S.draft.seq.pop();step()},
+  clear:()=>{S.draft.seq=[];step()},
+  preset:p=>{S.draft.seq=[...p];step()},
+  save:()=>{const d=S.draft;if(!d.seq.length)return;if(d.orig&&d.orig!==d.start)save('r_'+d.orig,null);save('r_'+d.start,{seq:[...d.seq]});S.sel=d.start;S.draft=null;redraw()},
+  cancel:()=>{S.draft=null;redraw()},
+  del:(_,b)=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 삭제';return}save('r_'+S.draft.orig,null);S.draft=null;redraw()},
+  color:id=>{setKind(id,{color:(T(id).color+1)%COLORS.length});rekind()},
+  addkind:()=>{const id='x'+Date.now().toString(36),n=types().length;save('t_'+id,{name:'비',color:3+(n%4),order:Date.now()});rekind();$('k_'+id)?.select()},
+  rmkind:id=>{const used=active().some(r=>r.seq.includes(id))||rules().some(r=>r.seq.includes(id))||Object.values(docs).some(v=>v.ov===id);if(used){$('kmsg').textContent='달력에서 쓰고 있는 근무라 삭제할 수 없습니다. 이름은 바꿀 수 있습니다.';return}save('t_'+id,null);rekind()}
+};
+function step(){S.draft.touched=true;seq();cal()}
+$('panel').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b){act[b.dataset.act](b.dataset.id,b)}});
+$('panel').addEventListener('change',e=>{const t=e.target;
+  if(t.id==='start'&&okDate(t.value)){S.draft.start=t.value;S.view=t.value.slice(0,7);step()}
+  else if(t.dataset.kind){const v=t.value.trim();if(v){setKind(t.dataset.kind,{name:v});rekind()}else t.value=T(t.dataset.kind).name}});
+let mt;
+$('panel').addEventListener('input',e=>{if(e.target.id!=='memo')return;const s=S.sel,v=e.target.value;clearTimeout(mt);const go=()=>{memoGo=null;setDay(s,{memo:v.trim()?v:null});cal()};memoGo=go;mt=setTimeout(go,600)});
+let memoGo=null;const memoNow=()=>{if(memoGo){clearTimeout(mt);memoGo()}};
+addEventListener('pagehide',memoNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)memoNow();else cal()});
+$('panel').addEventListener('focusout',memoNow);
+$('grid').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;memoNow();const s=b.dataset.s;
+  if(S.edit){const x=docs['d_'+s]||{},{brush,sub}=S.edit,same=x.ov?x.ov===brush&&!!x.sub===sub:false;
+    setDay(s,same||(!sub&&brush===shift(s,rules()))?{ov:null,sub:null}:{ov:brush,sub});redraw()}
+  else if(S.draft){S.draft.start=s;$('start').value=s;step()}else{S.sel=s;redraw()}
+  document.querySelector(`[data-s="${s}"]`)?.focus({preventScroll:true})});
+const move=k=>{const[y,m]=S.view.split('-').map(Number);S.view=iso(y,m-1+k,1).slice(0,7);cal();if(S.edit)panel()};
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
+$('now').onclick=()=>{memoNow();S.view=today().slice(0,7);if(S.draft)cal();else if(S.edit)redraw();else{S.sel=today();redraw()}};
+$('editbtn').onclick=()=>{memoNow();S.edit=S.edit?null:{brush:types()[0].id,sub:false};if(!S.edit&&S.sel.slice(0,7)!==S.view)S.sel=S.view+'-01';redraw()};
+let sx,sy;$('grid').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+$('grid').addEventListener('touchend',e=>{const x=e.changedTouches[0].clientX-sx,y=e.changedTouches[0].clientY-sy;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)){e.preventDefault();move(x<0?1:-1)}});
+
+function firstRun(){const[y,m,d]=today().split('-').map(Number),s=iso(y,d>15?m:m-1,1);S.draft=newDraft(s,[...'ddnnoo']);S.view=s.slice(0,7)}
+if(!rules().length)firstRun();
+redraw();
+navigator.storage?.persist?.().catch(()=>{});
+const phone=/iPhone|iPad|iPod/.test(navigator.userAgent),installed=navigator.standalone||matchMedia('(display-mode:standalone)').matches;
+$('tip').hidden=!phone||installed;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body></html>
