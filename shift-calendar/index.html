@@ -59,6 +59,7 @@ h1 small{display:block;font-size:14px;line-height:1.4;font-weight:500;color:var(
 <div id="grid"></div>
 <div id="sum" class="row"></div>
 <button id="editbtn"></button>
+<p id="note" class="soft" role="status" style="margin-top:10px"></p>
 </section>
 <style>
 #panel{display:grid;gap:22px;align-content:start}
@@ -94,8 +95,10 @@ ko=s=>+s.slice(0,4)+'년 '+ +s.slice(5,7)+'월 '+ +s.slice(8)+'일',
 wd=s=>'일월화수목금토'[(num(s)+4)%7],
 okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s)&&+s.slice(0,4)>1970,
 today=()=>{const t=new Date();return iso(t.getFullYear(),t.getMonth(),t.getDate())};
-const COLORS=[['#ffcf33','#1d1a05'],['#3a48b0','#fff'],['var(--rest)','var(--restink)'],['#0d7779','#fff'],['#ff8a6b','#2a0d04'],['#9ad7ff','#06283d'],['#8a3b8f','#fff']];
-const BASE={d:{name:'주',color:0,order:0},n:{name:'야',color:1,order:1},o:{name:'휴',color:2,order:2}};
+const COLORS=[['#ffcf33','#1d1a05'],['#3a48b0','#fff'],['var(--rest)','var(--restink)'],['#0d7779','#fff'],['#ff8a6b','#2a0d04'],['#9ad7ff','#06283d'],['#8a3b8f','#fff'],['#ff9430','#2a1500'],['#ffe9a3','#3d2f00']];
+const BASE={d:{name:'주',color:0,order:0},n:{name:'야',color:1,order:1},o:{name:'휴',color:2,order:2},
+  dd:{name:'주대',color:7,order:3},nd:{name:'야대',color:6,order:4},dc:{name:'주변',color:8,order:5},nc:{name:'야변',color:5,order:6}};
+const SUB=['dd','nd'],OWN=[...SUB,'dc','nc']; // 이름에 대타·변경이 이미 들어 있어 '대/변' 표시를 따로 붙이지 않는 근무
 const PRESETS=['ddnnoo','dnoo','dddnnnooo','dddddoo'];
 
 // 저장: 이 폰의 localStorage에만 보관 (r_시작일=규칙, d_날짜=하루 변경·메모, t_아이디=근무 종류)
@@ -122,13 +125,14 @@ function cal(){
   let h='';
   for(let d=1;d<=n;d++){
     const s=iso(y,m-1,d),x=docs['d_'+s]||{},id=x.ov||shift(s,rs),t=id&&(ts[id]||T(id));
-    if(t)cnt[id]=(cnt[id]||0)+1;if(x.sub)subs++;
-    h+=`<button data-s="${s}" class="${t?'':'none'}${s===t0?' today':''}${!S.edit&&s===(S.draft?S.draft.start:S.sel)?' sel':''}" ${t?sty(t):''} ${d===1?`style="grid-column:${first+1}${t?`;background:${COLORS[t.color][0]};color:${COLORS[t.color][1]}`:''}"`:''} aria-label="${m}월 ${d}일 ${t?esc(t.name):'근무 없음'}${x.sub?', 대타':x.ov?', 변경됨':''}${x.memo?', 메모 있음':''}"><span><span class="d">${d}</span>${x.ov?`<em class="d">${x.sub?'대':'변'}</em>`:''}</span><span class="s${t&&t.name.length>2?' long':''}">${t?esc(t.name):'&nbsp;'}</span>${x.memo?'<i></i>':''}</button>`;
+    if(t)cnt[id]=(cnt[id]||0)+1;if(x.sub||SUB.includes(id))subs++;
+    h+=`<button data-s="${s}" class="${t?'':'none'}${s===t0?' today':''}${!S.edit&&s===(S.draft?S.draft.start:S.sel)?' sel':''}" ${t?sty(t):''} ${d===1?`style="grid-column:${first+1}${t?`;background:${COLORS[t.color][0]};color:${COLORS[t.color][1]}`:''}"`:''} aria-label="${m}월 ${d}일 ${t?esc(t.name):'근무 없음'}${x.sub?', 대타':x.ov?', 변경됨':''}${x.memo?', 메모 있음':''}"><span><span class="d">${d}</span>${x.ov&&!OWN.includes(x.ov)?`<em class="d">${x.sub?'대':'변'}</em>`:''}</span><span class="s${t&&t.name.length>2?' long':''}">${t?esc(t.name):'&nbsp;'}</span>${x.memo?'<i></i>':''}</button>`;
   }
   // 1일은 style 속성이 두 번 붙으므로 뒤쪽(열 위치 포함)만 남긴다
   $('grid').innerHTML=h.replace(/style="[^"]*" (style="grid-column)/,'$1');
   $('sum').innerHTML=types().filter(t=>cnt[t.id]).map(t=>`<span><span class="dot" ${sty(t)}></span>${esc(t.name)} <b>${cnt[t.id]}</b>일</span>`).join('')+(subs?`<span>대타 <b>${subs}</b>일</span>`:'');
-  $('editbtn').hidden=!!S.draft;$('editbtn').textContent=S.edit?'수정 마치기':m+'월 근무 수정';$('editbtn').className=S.edit?'main':'';
+  $('editbtn').disabled=!!S.draft&&!S.draft.seq.length;$('editbtn').style.opacity=$('editbtn').disabled?.45:1;$('note').textContent=S.draft?'지금은 반복 순서를 정하는 중입니다. 저장한 뒤 날짜를 누르면 그날만 바꿀 수 있습니다.':'';$('note').style.color='';
+  $('editbtn').textContent=S.draft?md(S.draft.start)+'부터 이 순서로 저장':S.edit?'수정 마치기':m+'월 근무 수정';$('editbtn').className=S.edit||S.draft?'main':'';
 }
 const typeBtns=(act,on)=>types().map(t=>`<button class="type" data-act="${act}" data-id="${esc(t.id)}" ${sty(t)} ${act==='ov'?`aria-pressed="${t.id===on}"`:act==='brush'?`aria-pressed="${t.id===on}"`:''}>${esc(t.name)}</button>`).join('');
 
@@ -139,7 +143,7 @@ function monthEdit(){
   $('panel').innerHTML=`<div class="box"><h2>${m}월 근무 수정</h2>
   <p class="soft">바꿀 근무를 고른 뒤 달력에서 날짜를 누르세요. 여러 날을 이어서 누를 수 있고, 한 번 더 누르면 원래 근무로 돌아갑니다.</p>
   <div class="row">${typeBtns('brush',e.brush)}</div>
-  <div class="row">${tog(e.sub,'bsub')}<span class="soft" style="flex:1">켜고 누르면 대타로 표시됩니다.</span></div></div>
+  ${OWN.includes(e.brush)?'':`<div class="row">${tog(e.sub,'bsub')}<span class="soft" style="flex:1">켜고 누르면 대타로 표시됩니다.</span></div>`}</div>
   <div class="box"><h2>${m}월에 바뀐 날 ${c.length}일</h2>${c.map(s=>{const x=docs['d_'+s];return`<div class="chg"><span><b>${md(s)} (${wd(s)})</b> ${esc(nm(shift(s,rs)))} → ${esc(nm(x.ov))}${x.sub?' · 대타':''}${x.memo?`<br><span class="soft">${esc(x.memo)}</span>`:''}</span><button data-act="undo" data-id="${s}" aria-label="${md(s)} 되돌리기">되돌리기</button></div>`}).join('')||'<p class="soft">아직 바꾼 날이 없습니다.</p>'}
   ${c.length>1?'<button data-act="undoall">이 달 모두 되돌리기</button>':''}</div>`;
 }
@@ -149,7 +153,7 @@ function panel(){
   $('panel').innerHTML=`<div class="box"><h2>${ko(s)} (${wd(s)})</h2>
   <p class="soft">${x.ov?'이날만 따로 바꾼 근무입니다.'+(base?` 원래는 ${esc(T(base).name)}입니다.`:''):'근무를 누르면 이날만 바뀌고 반복은 그대로 유지됩니다.'}</p>
   <div class="row">${typeBtns('ov',cur)}</div>
-  ${x.ov?`<div class="row">${tog(x.sub,'dsub')}<button data-act="unov">원래대로</button></div>`:''}
+  ${x.ov?`<div class="row">${OWN.includes(x.ov)?'':tog(x.sub,'dsub')}<button data-act="unov">원래대로</button></div>`:''}
   <label for="memo">메모</label><textarea id="memo" placeholder="예: 대근, 병원 예약">${esc(x.memo||'')}</textarea></div>
   <div class="box"><h2>반복 근무</h2>${rs.map(r=>`<button class="rule" data-act="edit" data-id="${r.start}"><span><b>${esc(r.seq.map(i=>T(i).name).join(' '))}</b><span class="soft">${ko(r.start)}부터 ${r.seq.length}일마다 반복</span></span><span>수정</span></button>`).join('')||'<p class="soft">아직 등록한 반복 근무가 없습니다.</p>'}
   <button class="main" data-act="new">${md(s)}부터 새 반복 만들기</button></div>`;
@@ -157,8 +161,7 @@ function panel(){
 function editor(){
   const d=S.draft;
   $('panel').innerHTML=`<div class="box"><h2>반복 근무 ${d.orig?'수정':'만들기'}</h2>
-  <label for="start">시작일</label><input type="date" id="start" value="${d.start}" min="1971-01-01">
-  <p class="soft">위 달력에서 날짜를 눌러도 시작일이 바뀝니다.</p></div>
+  <label for="start">시작일</label><input type="date" id="start" value="${d.start}" min="1971-01-01"></div>
   <div class="box"><label>시작일부터 근무를 순서대로 누르세요</label><div class="row">${typeBtns('add')}</div>
   <div id="seq"></div><p class="soft" id="hint"></p>
   <div class="row"><button data-act="back">하나 지우기</button><button data-act="clear">모두 지우기</button></div></div>
@@ -183,7 +186,7 @@ const setKind=(id,p)=>{const{id:_,...t}=T(id);save('t_'+id,{...t,...p})};
 function rekind(){const o=$('kinds')?.open;panel();if($('kinds'))$('kinds').open=o;cal()}
 
 const act={
-  ov:id=>{setDay(S.sel,id===shift(S.sel,rules())?{ov:null,sub:null}:{ov:id});redraw()},
+  ov:id=>{setDay(S.sel,id===shift(S.sel,rules())?{ov:null,sub:null}:{ov:id,...(OWN.includes(id)?{sub:null}:{})});redraw()},
   unov:()=>{setDay(S.sel,{ov:null,sub:null});redraw()},
   dsub:()=>{setDay(S.sel,{sub:!docs['d_'+S.sel].sub});redraw()},
   brush:id=>{S.edit.brush=id;panel()},
@@ -197,7 +200,7 @@ const act={
   back:()=>{S.draft.seq.pop();step()},
   clear:()=>{S.draft.seq=[];step()},
   preset:p=>{S.draft.seq=[...p];step()},
-  save:()=>{const d=S.draft;if(!d.seq.length)return;if(d.orig&&d.orig!==d.start)save('r_'+d.orig,null);save('r_'+d.start,{seq:[...d.seq]});S.sel=d.start;S.draft=null;redraw()},
+  save:()=>{const d=S.draft;if(!d.seq.length)return;if(d.orig&&d.orig!==d.start)save('r_'+d.orig,null);save('r_'+d.start,{seq:[...d.seq]});S.sel=d.start;S.view=d.start.slice(0,7);S.draft=null;redraw()},
   cancel:()=>{S.draft=null;redraw()},
   del:(_,b)=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='정말 삭제';return}save('r_'+S.draft.orig,null);S.draft=null;redraw()},
   color:id=>{setKind(id,{color:(T(id).color+1)%COLORS.length});rekind()},
@@ -215,14 +218,14 @@ let memoGo=null;const memoNow=()=>{if(memoGo){clearTimeout(mt);memoGo()}};
 addEventListener('pagehide',memoNow);document.addEventListener('visibilitychange',()=>{if(document.hidden)memoNow();else cal()});
 $('panel').addEventListener('focusout',memoNow);
 $('grid').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;memoNow();const s=b.dataset.s;
-  if(S.edit){const x=docs['d_'+s]||{},{brush,sub}=S.edit,same=x.ov?x.ov===brush&&!!x.sub===sub:false;
+  if(S.edit){const x=docs['d_'+s]||{},{brush}=S.edit,sub=S.edit.sub&&!OWN.includes(brush),same=x.ov?x.ov===brush&&!!x.sub===sub:false;
     setDay(s,same||(!sub&&brush===shift(s,rules()))?{ov:null,sub:null}:{ov:brush,sub});redraw()}
-  else if(S.draft){S.draft.start=s;$('start').value=s;step()}else{S.sel=s;redraw()}
+  else if(S.draft){$('note').textContent='먼저 위의 저장 버튼을 누르세요. 저장한 뒤 날짜를 누르면 그날만 바꿀 수 있습니다.';$('note').style.color='var(--restink)'}else{S.sel=s;redraw()}
   document.querySelector(`[data-s="${s}"]`)?.focus({preventScroll:true})});
 const move=k=>{const[y,m]=S.view.split('-').map(Number);S.view=iso(y,m-1+k,1).slice(0,7);cal();if(S.edit)panel()};
 $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1);
 $('now').onclick=()=>{memoNow();S.view=today().slice(0,7);if(S.draft)cal();else if(S.edit)redraw();else{S.sel=today();redraw()}};
-$('editbtn').onclick=()=>{memoNow();S.edit=S.edit?null:{brush:types()[0].id,sub:false};if(!S.edit&&S.sel.slice(0,7)!==S.view)S.sel=S.view+'-01';redraw()};
+$('editbtn').onclick=()=>{memoNow();if(S.draft)return act.save();S.edit=S.edit?null:{brush:types()[0].id,sub:false};if(!S.edit&&S.sel.slice(0,7)!==S.view)S.sel=S.view+'-01';redraw()};
 let sx,sy;$('grid').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
 $('grid').addEventListener('touchend',e=>{const x=e.changedTouches[0].clientX-sx,y=e.changedTouches[0].clientY-sy;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y)){e.preventDefault();move(x<0?1:-1)}});
 
